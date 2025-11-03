@@ -1,7 +1,28 @@
-<!--sidebar start-->
-<?php 
-    $id = $_SESSION['admin']['id_member'];
-    $hasil_profil = $lihat -> member_edit($id);
+<?php
+@session_start();
+
+/**
+ * Asumsi:
+ * - $toko → array('nama_toko' => ..., 'alamat_toko' => ...)
+ * - $lihat → punya method member_edit($id)
+ * - $_SESSION['admin']['id_member'] & $_SESSION['level'] diset saat login
+ */
+
+$id     = $_SESSION['admin']['id_member'] ?? null;
+$level  = isset($_SESSION['level']) ? (int)$_SESSION['level'] : 0; // 1 = full access
+$isAdmin = ($level === 1);
+
+// Ambil profil (jika tersedia)
+$hasil_profil = [];
+if ($id && isset($lihat) && method_exists($lihat, 'member_edit')) {
+    $hasil_profil = $lihat->member_edit($id);
+}
+
+// Helper aman untuk output
+function e($s)
+{
+    return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+}
 ?>
 <!-- Sidebar -->
 <ul class="navbar-nav bg-gradient-primary sidebar sidebar-dark accordion" id="accordionSidebar">
@@ -11,7 +32,7 @@
         <div class="sidebar-brand-icon rotate-n-15">
             <i class="fas fa-cash-register"></i>
         </div>
-        <div class="sidebar-brand-text mx-3">POS Codekop<sup></sup></div>
+        <div class="sidebar-brand-text mx-3">TB Pak Dar<sup></sup></div>
     </a>
 
     <!-- Divider -->
@@ -21,16 +42,14 @@
     <li class="nav-item active">
         <a class="nav-link" href="index.php">
             <i class="fas fa-fw fa-tachometer-alt"></i>
-            <span>Dashboard</span></a>
+            <span>Dashboard</span>
+        </a>
     </li>
 
     <!-- Divider -->
     <hr class="sidebar-divider">
-    <!-- Heading -->
-    <!-- <div class="sidebar-heading">
-           Master
-       </div> -->
-    <!-- Nav Item - Pages Collapse Menu -->
+
+    <!-- ===================== Data Master (SELALU ADA) ===================== -->
     <li class="nav-item active">
         <a class="nav-link collapsed" href="#" data-toggle="collapse" data-target="#collapseTwo" aria-expanded="true"
             aria-controls="collapseTwo">
@@ -39,14 +58,15 @@
         </a>
         <div id="collapseTwo" class="collapse" aria-labelledby="headingTwo" data-parent="#accordionSidebar">
             <div class="bg-white py-2 collapse-inner rounded">
-                <!-- <h6 class="collapse-header">Custom Components:</h6> -->
                 <a class="collapse-item" href="index.php?page=barang">Barang</a>
                 <a class="collapse-item" href="index.php?page=kategori">Kategori</a>
-                <!-- <a class="collapse-item" href="index.php?page=user">User</a> -->
+                <!-- Jika nanti butuh "User" khusus admin, bisa aktifkan dan bungkus dengan if ($isAdmin) -->
+                <!-- <?php if ($isAdmin): ?> <a class="collapse-item" href="index.php?page=user">User</a> <?php endif; ?> -->
             </div>
         </div>
     </li>
-    <!-- Nav Item - Pages Collapse Menu -->
+
+    <!-- ===================== Transaksi (SELALU ADA) ===================== -->
     <li class="nav-item active">
         <a class="nav-link collapsed" href="#" data-toggle="collapse" data-target="#collapse3" aria-expanded="true"
             aria-controls="collapse3">
@@ -55,18 +75,26 @@
         </a>
         <div id="collapse3" class="collapse" aria-labelledby="heading3" data-parent="#accordionSidebar">
             <div class="bg-white py-2 collapse-inner rounded">
-                <!-- <h6 class="collapse-header">Custom Components:</h6> -->
                 <a class="collapse-item" href="index.php?page=jual">Transaksi Jual</a>
-                <a class="collapse-item" href="index.php?page=laporan">Laporan Penjualan</a>
+                <?php if ($isAdmin): ?>
+                    <a class="collapse-item" href="index.php?page=laporan">Laporan Penjualan</a>
+                <?php endif; ?>
             </div>
         </div>
     </li>
+
     <hr class="sidebar-divider">
-    <li class="nav-item active">
-        <a class="nav-link" href="index.php?page=pengaturan">
-            <i class="fas fa-fw fa-cogs"></i>
-            <span>Pengaturan Toko</span></a>
-    </li>
+
+    <!-- ===================== Pengaturan Toko (HANYA ADMIN) ===================== -->
+    <?php if ($isAdmin): ?>
+        <li class="nav-item active">
+            <a class="nav-link" href="index.php?page=pengaturan">
+                <i class="fas fa-fw fa-cogs"></i>
+                <span>Pengaturan Toko</span>
+            </a>
+        </li>
+    <?php endif; ?>
+
     <!-- Divider -->
     <hr class="sidebar-divider d-none d-md-block">
 
@@ -77,6 +105,7 @@
 
 </ul>
 <!-- End of Sidebar -->
+
 <!-- Content Wrapper -->
 <div id="content-wrapper" class="d-flex flex-column">
 
@@ -90,29 +119,46 @@
             <button id="sidebarToggleTop" class="btn btn-link d-md-none rounded-circle mr-3">
                 <i class="fa fa-bars"></i>
             </button>
-            <h5 class="d-lg-block d-none mt-2"><b><?php echo $toko['nama_toko'];?>, <?php echo $toko['alamat_toko'];?></b></h5>
+
+            <h5 class="d-lg-block d-none mt-2">
+                <b><?php echo e($toko['nama_toko'] ?? 'Nama Toko'); ?>, <?php echo e($toko['alamat_toko'] ?? 'Alamat Toko'); ?></b>
+            </h5>
+
             <!-- Topbar Navbar -->
             <ul class="navbar-nav ml-auto">
-                <!-- <div class="topbar-divider d-none d-sm-block"></div> -->
-                <!-- Topbar Search -->
-                <!-- Nav Item - User Information -->
+
+                <!-- Indikator Level (opsional) -->
+                <li class="nav-item d-none d-lg-flex align-items-center mr-3">
+                    <span class="badge badge-info">
+                        <?php
+                        // 1 = Pimpinan, 2 = Kasir, lainnya = Pengguna
+                        echo e($level === 1 ? 'Pimpinan' : ($level === 2 ? 'Kasir' : 'Pengguna'));
+                        ?>
+                    </span>
+                </li>
+
+
+                <!-- User Dropdown -->
                 <li class="nav-item dropdown no-arrow">
-                    <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-toggle="dropdown"
-                        aria-haspopup="true" aria-expanded="false">
+                    <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button"
+                        data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                         <img class="img-profile rounded-circle"
-                            src="assets/img/user/<?php echo $hasil_profil['gambar'];?>">
-                        <span
-                            class="mr-2 d-none d-lg-inline text-gray-600 small ml-2"><?php echo $hasil_profil['nm_member'];?></span>
+                            src="assets/img/user/<?php echo e($hasil_profil['gambar'] ?? 'default.png'); ?>">
+                        <span class="mr-2 d-none d-lg-inline text-gray-600 small ml-2">
+                            <?php echo e($hasil_profil['nm_member'] ?? 'User'); ?>
+                        </span>
                         <i class="fas fa-angle-down"></i>
                     </a>
                     <!-- Dropdown - User Information -->
                     <div class="dropdown-menu dropdown-menu-right shadow animated--grow-in"
                         aria-labelledby="userDropdown">
-                        <a class="dropdown-item" href="index.php?page=user">
-                            <i class="fas fa-user fa-sm fa-fw mr-2 text-gray-400"></i>
-                            Profile
-                        </a>
-                        <div class="dropdown-divider"></div>
+                        <?php if ($isAdmin): ?>
+                            <a class="dropdown-item" href="index.php?page=user">
+                                <i class="fas fa-user fa-sm fa-fw mr-2 text-gray-400"></i>
+                                Profile
+                            </a>
+                            <div class="dropdown-divider"></div>
+                        <?php endif; ?>
                         <a class="dropdown-item" href="logout.php">
                             <i class="fas fa-sign-out-alt fa-sm fa-fw mr-2 text-gray-400"></i>
                             Logout
@@ -122,5 +168,6 @@
             </ul>
         </nav>
         <!-- End of Topbar -->
+
         <!-- Begin Page Content -->
         <div class="container-fluid">

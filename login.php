@@ -1,26 +1,47 @@
 <?php
-	@ob_start();
-	session_start();
-	if(isset($_POST['proses'])){
-		require 'config.php';
-			
-		$user = strip_tags($_POST['user']);
-		$pass = strip_tags($_POST['pass']);
+@ob_start();
+session_start();
 
-		$sql = 'select member.*, login.user, login.pass
-				from member inner join login on member.id_member = login.id_member
-				where user =? and pass = md5(?)';
-		$row = $config->prepare($sql);
-		$row -> execute(array($user,$pass));
-		$jum = $row -> rowCount();
-		if($jum > 0){
-			$hasil = $row -> fetch();
-			$_SESSION['admin'] = $hasil;
-			echo '<script>alert("Login Sukses");window.location="index.php"</script>';
-		}else{
-			echo '<script>alert("Login Gagal");history.go(-1);</script>';
-		}
-	}
+if (isset($_POST['proses'])) {
+    require 'config.php';
+
+    $user = trim(strip_tags($_POST['user'] ?? ''));
+    $pass = trim(strip_tags($_POST['pass'] ?? ''));
+
+    // Ambil juga kolom 'jenis' untuk disimpan sebagai level
+    $sql = 'SELECT member.*,
+                   login.user,
+                   login.pass,
+                   login.jenis
+            FROM member
+            INNER JOIN login ON member.id_member = login.id_member
+            WHERE login.user = ? AND login.pass = MD5(?)';
+
+    $stmt = $config->prepare($sql);
+    $stmt->execute([$user, $pass]);
+
+    if ($stmt->rowCount() > 0) {
+        $hasil = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        // Regenerasi session id (lebih aman)
+        if (function_exists('session_regenerate_id')) {
+            session_regenerate_id(true);
+        }
+
+        // Simpan info penting ke session
+        $_SESSION['admin'] = $hasil;                 // tetap seperti bawaanmu
+        $_SESSION['level'] = $hasil['jenis'] ?? '';  // <-- level dari kolom 'jenis'
+
+        // (Opsional) simpan juga id_member & username agar mudah dipakai
+        $_SESSION['id_member'] = $hasil['id_member'] ?? null;
+        $_SESSION['username']  = $hasil['user'] ?? $user;
+
+        echo '<script>alert("Login Sukses");window.location="index.php"</script>';
+    } else {
+        echo '<script>alert("Login Gagal");history.go(-1);</script>';
+    }
+}
+
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -52,7 +73,7 @@
                         <!-- Nested Row within Card Body -->
 						<div class="p-5">
 							<div class="text-center">
-								<h4 class="h4 text-gray-900 mb-4"><b>Login POS Codekop</b></h4>
+								<h4 class="h4 text-gray-900 mb-4"><b>Login TB Pak Dar</b></h4>
 							</div>
 							<form class="form-login" method="POST">
 								<div class="form-group">
